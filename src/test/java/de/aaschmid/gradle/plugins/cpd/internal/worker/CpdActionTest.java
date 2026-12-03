@@ -6,6 +6,7 @@ import net.sourceforge.pmd.cpd.CPDConfiguration;
 import net.sourceforge.pmd.cpd.CPDReport;
 import net.sourceforge.pmd.cpd.Match;
 import net.sourceforge.pmd.lang.LanguageVersionDiscoverer;
+import net.sourceforge.pmd.lang.document.FileId;
 import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +75,7 @@ class CpdActionTest {
         when(executor.run(any(), eq(sourceFiles))).thenReturn(cpdReport);
 
         stubParametersWithDefaults(project);
+        when(parameters.getFailOnViolation()).thenReturn(property(true));
         when(parameters.getIgnoreFailures()).thenReturn(property(true));
         when(parameters.getSourceFiles()).thenReturn(project.files(sourceFiles));
         when(parameters.getReportParameters()).thenReturn(listProperty(Report.class, reports));
@@ -97,6 +99,7 @@ class CpdActionTest {
         when(executor.run(any(), any())).thenReturn(cpdReport);
 
         stubParametersWithDefaults(project);
+        when(parameters.getFailOnViolation()).thenReturn(property(true));
         when(parameters.getIgnoreFailures()).thenReturn(property(false));
         when(parameters.getReportParameters()).thenReturn(listProperty(Report.class, singletonList(report)));
 
@@ -107,12 +110,53 @@ class CpdActionTest {
     }
 
     @Test
+    void execute_shouldNotThrowGradleExceptionIfFailOnViolationIsFalse(Project project) {
+        // Given:
+        CPDReport cpdReport = mockReportFor(mock(Match.class));
+        when(executor.run(any(), any())).thenReturn(cpdReport);
+
+        stubParametersWithDefaults(project);
+        when(parameters.getFailOnViolation()).thenReturn(property(false));
+
+        // Expect: no exception even though duplicates were found and 'ignoreFailures' is not set
+        underTest.execute();
+    }
+
+    @Test
+    void execute_shouldThrowGradleExceptionIfProcessingErrorAndFailOnError(Project project) {
+        // Given:
+        CPDReport cpdReport = mockReportWithProcessingError("boom");
+        when(executor.run(any(), any())).thenReturn(cpdReport);
+
+        stubParametersWithDefaults(project);
+        when(parameters.getFailOnError()).thenReturn(property(true));
+        when(parameters.getIgnoreFailures()).thenReturn(property(false));
+
+        // Expect:
+        assertThatThrownBy(() -> underTest.execute())
+                .isInstanceOf(GradleException.class)
+                .hasMessageStartingWith("CPD could not process 1 file(s). First error: ")
+                .hasMessageContaining("boom");
+    }
+
+    @Test
+    void execute_shouldNotThrowGradleExceptionIfProcessingErrorAndNotFailOnError(Project project) {
+        // Given:
+        CPDReport cpdReport = mockReportWithProcessingError("boom");
+        when(executor.run(any(), any())).thenReturn(cpdReport);
+
+        stubParametersWithDefaults(project);
+        when(parameters.getFailOnError()).thenReturn(property(false));
+
+        // Expect: no exception
+        underTest.execute();
+    }
+
+    @Test
     void execute_shouldCreateCorrectCpdConfigurationFromParameters(Project project) {
         // Given:
         stubParametersWithDefaults(project);
         when(parameters.getEncoding()).thenReturn(property("US-ASCII"));
-        when(parameters.getFailOnError()).thenReturn(property(false));
-        when(parameters.getFailOnViolation()).thenReturn(property(false));
         when(parameters.getLanguage()).thenReturn(property("kotlin"));
         when(parameters.getMinimumTokenCount()).thenReturn(property(15));
         when(parameters.getSkipDuplicateFiles()).thenReturn(property(true));
@@ -124,8 +168,6 @@ class CpdActionTest {
         verify(executor).run(cpdConfiguration.capture(), any());
 
         CPDConfiguration actualCpdConfig = cpdConfiguration.getValue();
-        assertThat(actualCpdConfig.isFailOnError()).isFalse();
-        assertThat(actualCpdConfig.isFailOnViolation()).isFalse();
         assertThat(actualCpdConfig.getSourceEncoding()).isEqualTo(StandardCharsets.US_ASCII);
         assertLanguage(actualCpdConfig, "kotlin");
         assertThat(actualCpdConfig.getMinimumTileSize()).isEqualTo(15);
@@ -179,8 +221,6 @@ class CpdActionTest {
         Report.Text report = new Report.Text(new File("cpd.text"), "\n", false);
 
         when(parameters.getEncoding()).thenReturn(property("US-ASCII"));
-        when(parameters.getFailOnError()).thenReturn(property(true));
-        when(parameters.getFailOnViolation()).thenReturn(property(true));
         when(parameters.getIgnoreAnnotations()).thenReturn(property(false));
         when(parameters.getIgnoreIdentifiers()).thenReturn(property(false));
         when(parameters.getIgnoreLiterals()).thenReturn(property(false));
@@ -191,6 +231,13 @@ class CpdActionTest {
         when(parameters.getSkipDuplicateFiles()).thenReturn(property(false));
         when(parameters.getSourceFiles()).thenReturn(project.files(sourceFiles));
         when(parameters.getReportParameters()).thenReturn(listProperty(Report.class, singletonList(report)));
+    }
+
+    private CPDReport mockReportWithProcessingError(String message) {
+        CPDReport cpdReport = mock(CPDReport.class);
+        when(cpdReport.getProcessingErrors()).thenReturn(singletonList(
+                new net.sourceforge.pmd.reporting.Report.ProcessingError(new RuntimeException(message), FileId.UNKNOWN)));
+        return cpdReport;
     }
 
     private CPDReport mockReportFor(Match match) {

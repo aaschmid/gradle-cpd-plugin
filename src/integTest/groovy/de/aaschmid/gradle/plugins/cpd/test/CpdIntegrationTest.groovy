@@ -25,6 +25,31 @@ class CpdIntegrationTest extends IntegrationBaseSpec {
         !result.output.contains('WARNING: Due to the absence of \'LifecycleBasePlugin\' on root project')
     }
 
+    def "execution of task 'cpdCheck' should not report any deprecated Gradle feature"() {
+        given:
+        buildFileWithPluginAndRepos() << """
+            cpdCheck{
+                minimumTokenCount = 10
+                reports{
+                    csv.required = true
+                    text.required = true
+                    vs.required = true
+                    xml.required = true
+                }
+                source = ${testPath(JAVA, 'de/aaschmid/foo')}
+            }
+            """.stripIndent()
+
+        when:
+        def result = run('cpdCheck', '--warning-mode', 'all')
+
+        then:
+        result.output.contains("BUILD SUCCESSFUL")
+        !result.output.contains('Deprecated Gradle features were used')
+        !result.output.contains('has been deprecated')
+        !result.output.contains('will fail with an error in Gradle')
+    }
+
     @Issue('https://github.com/aaschmid/gradle-cpd-plugin/issues/8')
     def "execution of task before 'check' should not lead to NullPointerException and don't show WARNING"() {
         given:

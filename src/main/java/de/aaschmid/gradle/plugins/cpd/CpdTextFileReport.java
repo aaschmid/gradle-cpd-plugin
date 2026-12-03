@@ -1,5 +1,6 @@
 package de.aaschmid.gradle.plugins.cpd;
 
+import org.gradle.api.provider.Property;
 import org.gradle.api.reporting.SingleFileReport;
 import org.gradle.api.tasks.Input;
 
@@ -21,22 +22,11 @@ public interface CpdTextFileReport extends SingleFileReport {
      * defaults to {@link #DEFAULT_TRIM_LEADING_COMMON_SOURCE_WHITESPACE}.
      */
     @Input
-    boolean getTrimLeadingCommonSourceWhitespaces();
-
-    /**
-     * @param trimLeadingCommonSourceWhitespaces set to {@code true} if the leading common whitespaces of a single source code snippet
-     * should be trimmed, otherwise {@code false}; defaults to {@link #DEFAULT_TRIM_LEADING_COMMON_SOURCE_WHITESPACE}.
-     */
-    void setTrimLeadingCommonSourceWhitespaces(boolean trimLeadingCommonSourceWhitespaces);
+    Property<Boolean> getTrimLeadingCommonSourceWhitespaces();
 
     /**
      * @return the line separator {@link String} used to generate text report; defaults to {@link #DEFAULT_LINE_SEPARATOR}.
      */
     @Input
-    String getLineSeparator();
-
-    /**
-     * @param lineSeparator to be used when generating the text report; defaults to {@link #DEFAULT_LINE_SEPARATOR}.
-     */
-    void setLineSeparator(String lineSeparator);
+    Property<String> getLineSeparator();
 }

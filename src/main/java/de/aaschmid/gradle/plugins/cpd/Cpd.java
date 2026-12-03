@@ -12,10 +12,10 @@ import groovy.lang.Closure;
 import groovy.lang.DelegatesTo;
 import org.gradle.api.Action;
 import org.gradle.api.InvalidUserDataException;
-import org.gradle.api.file.FileCollection;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.FileTree;
 import org.gradle.api.model.ObjectFactory;
-import org.gradle.api.provider.ProviderFactory;
+import org.gradle.api.provider.Property;
 import org.gradle.api.reporting.Reporting;
 import org.gradle.api.reporting.SingleFileReport;
 import org.gradle.api.tasks.CacheableTask;
@@ -24,14 +24,12 @@ import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Nested;
-import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.SkipWhenEmpty;
 import org.gradle.api.tasks.SourceTask;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.VerificationTask;
-import org.gradle.util.internal.ConfigureUtil;
 import org.gradle.workers.WorkerExecutor;
 
 
@@ -72,29 +70,13 @@ import org.gradle.workers.WorkerExecutor;
  * @see CpdPlugin
  */
 @CacheableTask
-public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdReports> {
+public abstract class Cpd extends SourceTask implements VerificationTask, Reporting<CpdReports> {
 
-    private final ProviderFactory providerFactory;
     private final WorkerExecutor workerExecutor;
     private final CpdReports reports;
 
-    private String encoding;
-    private boolean failOnError;
-    private boolean failOnViolation;
-    private boolean ignoreAnnotations;
-    private boolean ignoreFailures;
-    private boolean ignoreIdentifiers;
-    private boolean ignoreLiterals;
-    private String language;
-    private Integer minimumTokenCount;
-    private FileCollection pmdClasspath;
-    private boolean skipDuplicateFiles;
-    private boolean skipBlocks;
-    private String skipBlocksPattern;
-
     @Inject
-    public Cpd(ObjectFactory objectFactory, ProviderFactory providerFactory, WorkerExecutor workerExecutor) {
-        this.providerFactory = providerFactory;
+    public Cpd(ObjectFactory objectFactory, WorkerExecutor workerExecutor) {
         this.reports = objectFactory.newInstance(CpdReportsImpl.class, this);
         this.workerExecutor = workerExecutor;
     }
@@ -109,7 +91,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
     }
 
     private void checkTaskState() {
-        if (getMinimumTokenCount() <= 0) {
+        if (getMinimumTokenCount().get() <= 0) {
             throw new InvalidUserDataException(String.format("Task '%s' requires 'minimumTokenCount' to be greater than zero.", getName()));
         }
         if (getReports().getEnabledReports().isEmpty()) {
@@ -119,7 +101,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
 
     private Action<CpdWorkParameters> getCpdWorkParameters() {
         return parameters -> {
-            parameters.getEncoding().set(getEncodingOrFallback());
+            parameters.getEncoding().set(getEncoding());
             parameters.getFailOnError().set(getFailOnError());
             parameters.getFailOnViolation().set(getFailOnViolation());
             parameters.getIgnoreAnnotations().set(getIgnoreAnnotations());
@@ -144,20 +126,21 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
             }
 
             if (report instanceof CpdCsvFileReport) {
-                Character separator = ((CpdCsvFileReport) report).getSeparator();
-                boolean includeLineCount = ((CpdCsvFileReport) report).isIncludeLineCount();
+                Character separator = ((CpdCsvFileReport) report).getSeparator().get();
+                boolean includeLineCount = ((CpdCsvFileReport) report).getIncludeLineCount().get();
                 result.add(new Report.Csv(report.getOutputLocation().get().getAsFile(), separator, includeLineCount));
 
             } else if (report instanceof CpdTextFileReport) {
-                String lineSeparator = ((CpdTextFileReport) report).getLineSeparator();
-                boolean trimLeadingCommonSourceWhitespaces = ((CpdTextFileReport) report).getTrimLeadingCommonSourceWhitespaces();
+                String lineSeparator = ((CpdTextFileReport) report).getLineSeparator().get();
+                boolean trimLeadingCommonSourceWhitespaces =
+                        ((CpdTextFileReport) report).getTrimLeadingCommonSourceWhitespaces().get();
                 result.add(new Report.Text(report.getOutputLocation().get().getAsFile(), lineSeparator, trimLeadingCommonSourceWhitespaces));
 
             } else if (report.getName().equals("vs")) {
                 result.add(new Report.Vs(report.getOutputLocation().get().getAsFile()));
 
             } else if (report instanceof CpdXmlFileReport) {
-                String encoding = getXmlRendererEncoding((CpdXmlFileReport) report);
+                String encoding = ((CpdXmlFileReport) report).getEncoding().get();
                 result.add(new Report.Xml(report.getOutputLocation().get().getAsFile(), encoding));
 
             } else {
@@ -165,25 +148,6 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
             }
         }
         return result;
-    }
-
-    // VisibleForTesting
-    @Internal
-    String getEncodingOrFallback() {
-        String encoding = getEncoding();
-        if (encoding == null) {
-            encoding = providerFactory.systemProperty("file.encoding").get();
-        }
-        return encoding;
-    }
-
-    // VisibleForTesting
-    String getXmlRendererEncoding(CpdXmlFileReport report) {
-        String encoding = report.getEncoding();
-        if (encoding == null) {
-            return getEncodingOrFallback();
-        }
-        return encoding;
     }
 
     @Override
@@ -196,7 +160,12 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
 
     @Override
     public CpdReports reports(@DelegatesTo(value = CpdReports.class, strategy = Closure.DELEGATE_FIRST) Closure closure) {
-        return reports(ConfigureUtil.configureUsing(closure));
+        return reports(report -> {
+            Closure<?> cl = (Closure<?>) closure.clone();
+            cl.setResolveStrategy(Closure.DELEGATE_FIRST);
+            cl.setDelegate(report);
+            cl.call(report);
+        });
     }
 
     @Override
@@ -220,14 +189,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return the charset encoding
      */
     @Input
-    @Optional
-    public String getEncoding() {
-        return encoding;
-    }
-
-    public void setEncoding(String encoding) {
-        this.encoding = encoding;
-    }
+    public abstract Property<String> getEncoding();
 
     /**
      * Ignore annotations because more and more modern frameworks use annotations on classes and methods which can be very redundant and
@@ -238,13 +200,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return if annotations should be ignored
      */
     @Input
-    public boolean getIgnoreAnnotations() {
-        return ignoreAnnotations;
-    }
-
-    public void setIgnoreAnnotations(boolean ignoreAnnotations) {
-        this.ignoreAnnotations = ignoreAnnotations;
-    }
+    public abstract Property<Boolean> getIgnoreAnnotations();
 
     /**
      * Whether or not to allow the build to continue if there are warnings.
@@ -254,13 +210,17 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
     @Override
     @Input
     public boolean getIgnoreFailures() {
-        return ignoreFailures;
+        return getIgnoreFailuresProperty().get();
     }
 
     @Override
     public void setIgnoreFailures(boolean ignoreFailures) {
-        this.ignoreFailures = ignoreFailures;
+        getIgnoreFailuresProperty().set(ignoreFailures);
     }
+
+    /** {@link VerificationTask} mandates a plain {@code boolean} accessor, so the lazy value is held separately. */
+    @Internal
+    protected abstract Property<Boolean> getIgnoreFailuresProperty();
 
     /**
      * Option if CPD should ignore identifiers differences, i.e. variable names, methods names, and so forth, when evaluating a duplicate
@@ -271,13 +231,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return whether identifiers should be ignored
      */
     @Input
-    public boolean getIgnoreIdentifiers() {
-        return ignoreIdentifiers;
-    }
-
-    public void setIgnoreIdentifiers(boolean ignoreIdentifiers) {
-        this.ignoreIdentifiers = ignoreIdentifiers;
-    }
+    public abstract Property<Boolean> getIgnoreIdentifiers();
 
     /**
      * Option if CPD should ignore literal value differences when evaluating a duplicate block. This means e.g. that {@code foo=42;} and
@@ -288,13 +242,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return whether literals should be ignored
      */
     @Input
-    public boolean getIgnoreLiterals() {
-        return ignoreLiterals;
-    }
-
-    public void setIgnoreLiterals(boolean ignoreLiterals) {
-        this.ignoreLiterals = ignoreLiterals;
-    }
+    public abstract Property<Boolean> getIgnoreLiterals();
 
     /**
      * Flag to select the appropriate language.
@@ -304,13 +252,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return used language
      */
     @Input
-    public String getLanguage() {
-        return language;
-    }
-
-    public void setLanguage(String language) {
-        this.language = language;
-    }
+    public abstract Property<String> getLanguage();
 
     /**
      * A positive integer indicating the minimum token count to trigger a CPD match; defaults to {@link
@@ -318,16 +260,10 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * <p>
      * Example: {@code minimumTokenCount = 25}
      *
-     * @return the minimum token cound
+     * @return the minimum token count
      */
     @Input
-    public Integer getMinimumTokenCount() {
-        return minimumTokenCount;
-    }
-
-    public void setMinimumTokenCount(Integer minimumTokenCount) {
-        this.minimumTokenCount = minimumTokenCount;
-    }
+    public abstract Property<Integer> getMinimumTokenCount();
 
     /**
      * The classpath containing the PMD library which contains the CPD library to be used.
@@ -335,13 +271,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return CPD libraries classpath
      */
     @Classpath
-    public FileCollection getPmdClasspath() {
-        return pmdClasspath;
-    }
-
-    public void setPmdClasspath(FileCollection pmdClasspath) {
-        this.pmdClasspath = pmdClasspath;
-    }
+    public abstract ConfigurableFileCollection getPmdClasspath();
 
     /**
      * Ignore multiple copies of files of the same name and length in comparison.
@@ -351,13 +281,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return whether duplicate files should be skipped
      */
     @Input
-    public boolean getSkipDuplicateFiles() {
-        return skipDuplicateFiles;
-    }
-
-    public void setSkipDuplicateFiles(boolean skipDuplicateFiles) {
-        this.skipDuplicateFiles = skipDuplicateFiles;
-    }
+    public abstract Property<Boolean> getSkipDuplicateFiles();
 
     /**
      * Whether CPD should exit with status 4 (the default behavior, true)
@@ -368,13 +292,7 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return whether CPD should fail on error
      */
     @Input
-    public boolean getFailOnError() {
-        return failOnError;
-    }
-
-    public void setFailOnError(boolean failOnError) {
-        this.failOnError = failOnError;
-    }
+    public abstract Property<Boolean> getFailOnError();
 
     /**
      * Whether PMD should exit with status 5 (the default behavior, true) if
@@ -386,46 +304,28 @@ public class Cpd extends SourceTask implements VerificationTask, Reporting<CpdRe
      * @return whether CPD should fail on violation
      */
     @Input
-    public boolean getFailOnViolation() {
-        return failOnViolation;
-    }
-
-    public void setFailOnViolation(boolean failOnViolation) {
-        this.failOnViolation = failOnViolation;
-    }
+    public abstract Property<Boolean> getFailOnViolation();
 
     /**
-     * Enables or disables skipping of blocks configured by {@link #skipBlocksPattern}.
+     * Enables or disables skipping of blocks configured by {@link #getSkipBlocksPattern()}.
      * <p>
      * Example: {@code skipBlocks = false}
      *
      * @return whether blocks should be skipped by a given pattern
-     * @see #skipBlocksPattern
+     * @see #getSkipBlocksPattern()
      */
     @Input
-    public boolean getSkipBlocks() {
-        return skipBlocks;
-    }
-
-    public void setSkipBlocks(boolean skipBlocks) {
-        this.skipBlocks = skipBlocks;
-    }
+    public abstract Property<Boolean> getSkipBlocks();
 
     /**
-     * Configures the pattern, to find the blocks to skip if enabled using {@link #skipBlocks}. It is a {@link String} property and contains
-     * of two parts, separated by {@code '|'}. The first part is the start pattern, the second part is the ending pattern.
+     * Configures the pattern, to find the blocks to skip if enabled using {@link #getSkipBlocks()}. It is a {@link String} property and
+     * contains of two parts, separated by {@code '|'}. The first part is the start pattern, the second part is the ending pattern.
      * <p>
      * Example: {@code skipBlocksPattern = '#include <|>'}
      *
      * @return the pattern used to skip blocks
-     * @see #skipBlocks
+     * @see #getSkipBlocks()
      */
     @Input
-    public String getSkipBlocksPattern() {
-        return skipBlocksPattern;
-    }
-
-    public void setSkipBlocksPattern(String skipBlocksPattern) {
-        this.skipBlocksPattern = skipBlocksPattern;
-    }
+    public abstract Property<String> getSkipBlocksPattern();
 }

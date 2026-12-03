@@ -7,9 +7,9 @@ import org.gradle.api.NamedDomainObjectCollectionSchema;
 import org.gradle.api.NamedDomainObjectProvider;
 import org.gradle.api.NamedDomainObjectSet;
 import org.gradle.api.Namer;
-import org.gradle.api.Project;
 import org.gradle.api.Rule;
 import org.gradle.api.UnknownDomainObjectException;
+import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.reporting.Report;
 import org.gradle.api.reporting.ReportContainer;
@@ -28,14 +28,19 @@ public class Reports<T extends Report> implements ReportContainer<T> {
     private final NamedDomainObjectSet<T> reports;
     private final NamedDomainObjectSet<T> enabled;
 
-    public Reports(final Project project, final Class<T> clazz) {
-        this.reports = project.getObjects().namedDomainObjectSet(clazz);
+    public Reports(final ObjectFactory objects, final Class<T> clazz) {
+        this.reports = objects.namedDomainObjectSet(clazz);
         this.enabled = this.reports.matching(report -> report.getRequired().get());
     }
 
     @Override
     public NamedDomainObjectSet<T> getEnabled() {
         return this.enabled;
+    }
+
+    @Override
+    public Provider<? extends Collection<T>> getElements() {
+        return this.reports.getElements();
     }
 
     protected boolean addReport(final T report) {
@@ -244,6 +249,11 @@ public class Reports<T extends Report> implements ReportContainer<T> {
     }
 
     @Override
+    public NamedDomainObjectSet<T> named(final Spec<String> nameFilter) {
+        return this.reports.named(nameFilter);
+    }
+
+    @Override
     public NamedDomainObjectProvider<T> named(final String name) throws UnknownDomainObjectException {
         return this.reports.named(name);
     }
@@ -269,6 +279,8 @@ public class Reports<T extends Report> implements ReportContainer<T> {
     }
 
     @Override
+    @Deprecated
+    @SuppressWarnings("deprecation") // inherited from DomainObjectCollection, which deprecated it
     public Set<T> findAll(final Closure spec) {
         return this.reports.findAll(spec);
     }

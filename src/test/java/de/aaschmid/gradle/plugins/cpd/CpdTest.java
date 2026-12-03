@@ -1,10 +1,8 @@
 package de.aaschmid.gradle.plugins.cpd;
 
 import java.io.File;
-import java.nio.charset.Charset;
 import java.util.List;
 
-import de.aaschmid.gradle.plugins.cpd.internal.CpdXmlFileReportImpl;
 import de.aaschmid.gradle.plugins.cpd.test.GradleExtension;
 import org.gradle.api.InvalidUserDataException;
 import org.gradle.api.Project;
@@ -25,8 +23,6 @@ import static java.util.Collections.singleton;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.of;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(GradleExtension.class)
 class CpdTest {
@@ -34,7 +30,7 @@ class CpdTest {
     @Test
     void Cpd_shouldAllowConfigurationOfDefaultTaskProperties(Project project, TaskProvider<Cpd> cpdCheck) {
         // Given:
-        Task dependantTask = project.getTasks().create("dependant");
+        Task dependantTask = project.getTasks().register("dependant").get();
 
         // When:
         cpdCheck.configure(task -> {
@@ -81,75 +77,75 @@ class CpdTest {
             task.setDescription("Execute me!");
             task.setGroup("check");
 
-            task.setEncoding("ISO-8859-1");
-            task.setFailOnError(false);
-            task.setFailOnViolation(false);
-            task.setIgnoreAnnotations(true);
+            task.getEncoding().set("ISO-8859-1");
+            task.getFailOnError().set(false);
+            task.getFailOnViolation().set(false);
+            task.getIgnoreAnnotations().set(true);
             task.setIgnoreFailures(true);
-            task.setIgnoreIdentifiers(true);
-            task.setIgnoreLiterals(true);
-            task.setLanguage("cpp");
-            task.setMinimumTokenCount(10);
-            task.setPmdClasspath(project.files(expectedPmdClasspath));
-            task.setSkipDuplicateFiles(true);
-            task.setSkipBlocks(false);
-            task.setSkipBlocksPattern("<template|>");
+            task.getIgnoreIdentifiers().set(true);
+            task.getIgnoreLiterals().set(true);
+            task.getLanguage().set("cpp");
+            task.getMinimumTokenCount().set(10);
+            task.getPmdClasspath().setFrom(project.files(expectedPmdClasspath));
+            task.getSkipDuplicateFiles().set(true);
+            task.getSkipBlocks().set(false);
+            task.getSkipBlocksPattern().set("<template|>");
         });
 
         // Then:
         Cpd actual = cpdCheck.get();
-        assertThat(actual.getEncoding()).isEqualTo("ISO-8859-1");
-        assertThat(actual.getFailOnError()).isFalse();
-        assertThat(actual.getFailOnViolation()).isFalse();
-        assertThat(actual.getIgnoreAnnotations()).isTrue();
+        assertThat(actual.getEncoding().get()).isEqualTo("ISO-8859-1");
+        assertThat(actual.getFailOnError().get()).isFalse();
+        assertThat(actual.getFailOnViolation().get()).isFalse();
+        assertThat(actual.getIgnoreAnnotations().get()).isTrue();
         assertThat(actual.getIgnoreFailures()).isTrue();
-        assertThat(actual.getIgnoreIdentifiers()).isTrue();
-        assertThat(actual.getIgnoreLiterals()).isTrue();
-        assertThat(actual.getLanguage()).isEqualTo("cpp");
-        assertThat(actual.getMinimumTokenCount()).isEqualTo(10);
+        assertThat(actual.getIgnoreIdentifiers().get()).isTrue();
+        assertThat(actual.getIgnoreLiterals().get()).isTrue();
+        assertThat(actual.getLanguage().get()).isEqualTo("cpp");
+        assertThat(actual.getMinimumTokenCount().get()).isEqualTo(10);
         assertThat(actual.getPmdClasspath()).containsExactlyInAnyOrderElementsOf(expectedPmdClasspath);
-        assertThat(actual.getSkipDuplicateFiles()).isTrue();
-        assertThat(actual.getSkipBlocks()).isFalse();
-        assertThat(actual.getSkipBlocksPattern()).isEqualTo("<template|>");
+        assertThat(actual.getSkipDuplicateFiles().get()).isTrue();
+        assertThat(actual.getSkipBlocks().get()).isFalse();
+        assertThat(actual.getSkipBlocksPattern().get()).isEqualTo("<template|>");
     }
 
     @Test
     void Cpd_shouldAllowConfigurationOfCpdTaskReportProperties(Project project, TaskProvider<Cpd> cpdCheck) {
         // When:
         cpdCheck.configure(task -> task.reports(reports -> {
-            reports.getCsv().getOutputLocation().set(project.file(project.getBuildDir() + "/cpdCheck.csv"));
+            reports.getCsv().getOutputLocation().set(project.file("build/cpdCheck.csv"));
             reports.getCsv().getRequired().set(true);
-            reports.getCsv().setSeparator(';');
-            reports.getCsv().setIncludeLineCount(false);
+            reports.getCsv().getSeparator().set(';');
+            reports.getCsv().getIncludeLineCount().set(false);
 
-            reports.getText().getOutputLocation().set(project.file(project.getBuildDir() + "/cpdCheck.text"));
+            reports.getText().getOutputLocation().set(project.file("build/cpdCheck.text"));
             reports.getText().getRequired().set(true);
-            reports.getText().setLineSeparator("-_-");
-            reports.getText().setTrimLeadingCommonSourceWhitespaces(true);
+            reports.getText().getLineSeparator().set("-_-");
+            reports.getText().getTrimLeadingCommonSourceWhitespaces().set(true);
 
             reports.getVs().getOutputLocation().set(project.file("cpdCheck.vs"));
             reports.getVs().getRequired().set(true);
 
-            reports.getXml().getOutputLocation().set(project.file(project.getBuildDir() + "/reports/cpdCheck.xml"));
+            reports.getXml().getOutputLocation().set(project.file("build/reports/cpdCheck.xml"));
             reports.getXml().getRequired().set(false);
-            reports.getXml().setEncoding("UTF-16");
+            reports.getXml().getEncoding().set("UTF-16");
         }));
 
         // Then:
         CpdReports actual = cpdCheck.get().getReports();
         assertThat(actual.getCsv().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/cpdCheck.csv"));
         assertThat(actual.getCsv().getRequired().get()).isTrue();
-        assertThat(actual.getCsv().getSeparator()).isEqualTo(';');
-        assertThat(actual.getCsv().isIncludeLineCount()).isFalse();
+        assertThat(actual.getCsv().getSeparator().get()).isEqualTo(';');
+        assertThat(actual.getCsv().getIncludeLineCount().get()).isFalse();
         assertThat(actual.getText().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/cpdCheck.text"));
         assertThat(actual.getText().getRequired().get()).isTrue();
-        assertThat(actual.getText().getLineSeparator()).isEqualTo("-_-");
-        assertThat(actual.getText().getTrimLeadingCommonSourceWhitespaces()).isTrue();
+        assertThat(actual.getText().getLineSeparator().get()).isEqualTo("-_-");
+        assertThat(actual.getText().getTrimLeadingCommonSourceWhitespaces().get()).isTrue();
         assertThat(actual.getVs().getOutputLocation().get().getAsFile()).isEqualTo(project.file("cpdCheck.vs"));
         assertThat(actual.getVs().getRequired().get()).isTrue();
         assertThat(actual.getXml().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/reports/cpdCheck.xml"));
         assertThat(actual.getXml().getRequired().get()).isFalse();
-        assertThat(actual.getXml().getEncoding()).isEqualTo("UTF-16");
+        assertThat(actual.getXml().getEncoding().get()).isEqualTo("UTF-16");
     }
 
     @Test
@@ -157,7 +153,7 @@ class CpdTest {
         // Given:
         cpdCheck.configure(task -> {
             task.reports(report -> {
-                report.getText().getOutputLocation().set(project.file(project.getBuildDir() + "/cpdCheck.text"));
+                report.getText().getOutputLocation().set(project.file("build/cpdCheck.text"));
                 report.getText().getRequired().set(true);
             });
             task.source(testFile(JAVA, "de/aaschmid/clazz/"));
@@ -174,7 +170,7 @@ class CpdTest {
         // Given:
         cpdCheck.configure(task -> {
             task.reports(report -> {
-                report.getCsv().getOutputLocation().set(project.file(project.getBuildDir() + "/cpd.csv"));
+                report.getCsv().getOutputLocation().set(project.file("build/cpd.csv"));
                 report.getCsv().getRequired().set(false);
                 report.getText().getOutputLocation().set(project.file("cpdCheck.txt"));
                 report.getText().getRequired().set(true);
@@ -186,17 +182,17 @@ class CpdTest {
 
         // Expect:
         assertThat(actual.getOutputs().getFiles()).containsExactlyInAnyOrder(
-                project.file(project.getBuildDir() + "/cpd.csv"),
+                project.file("build/cpd.csv"),
                 project.file("cpdCheck.txt"),
                 project.file("cpd.vs"),
-                project.file(project.getBuildDir() + "/reports/cpd/cpdCheck.xml")
+                project.file("build/reports/cpd/cpdCheck.xml")
         );
     }
 
     @Test
     void Cpd_shouldThrowInvalidUserDataExceptionIfMinimumTokenCountIsMinusOne(TaskProvider<Cpd> cpdCheck) {
         // Given:
-        cpdCheck.configure(task -> task.setMinimumTokenCount(-1));
+        cpdCheck.configure(task -> task.getMinimumTokenCount().set(-1));
         Cpd actual = cpdCheck.get();
 
         // Expect:
@@ -222,28 +218,32 @@ class CpdTest {
                 .hasMessage("Task 'cpdCheck' requires at least one required report.");
     }
 
-    static Arguments[] getXmlRendererEncoding() {
+    static Arguments[] xmlReportEncoding_shouldFallBackFromReportToTaskToSystemEncoding() {
         return new Arguments[] {
                 // @formatter:off
                 of("ISO-8859-15",   "ISO-8859-1",   "ISO-8859-1"),
                 of(null,            "ISO-8859-1",   "ISO-8859-1"),
                 of("ISO-8859-15",   null,           "ISO-8859-15"),
-                of("ISO-8859-15",   null,           "ISO-8859-15"),
-                of(null,            null,           Charset.defaultCharset().displayName()),
+                of(null,            null,           System.getProperty("file.encoding")),
                 // @formatter:on
         };
     }
 
     @ParameterizedTest
     @MethodSource
-    void getXmlRendererEncoding(String taskEncoding, String reportEncoding, String expected, TaskProvider<Cpd> cpdCheck) {
+    void xmlReportEncoding_shouldFallBackFromReportToTaskToSystemEncoding(
+            String taskEncoding, String reportEncoding, String expected, TaskProvider<Cpd> cpdCheck) {
         // Given:
-        cpdCheck.configure(task -> task.setEncoding(taskEncoding));
-
-        CpdXmlFileReportImpl report = mock(CpdXmlFileReportImpl.class);
-        when(report.getEncoding()).thenReturn(reportEncoding);
+        cpdCheck.configure(task -> {
+            if (taskEncoding != null) {
+                task.getEncoding().set(taskEncoding);
+            }
+            if (reportEncoding != null) {
+                task.getReports().getXml().getEncoding().set(reportEncoding);
+            }
+        });
 
         // Expect:
-        assertThat(cpdCheck.get().getXmlRendererEncoding(report)).isEqualTo(expected);
+        assertThat(cpdCheck.get().getReports().getXml().getEncoding().get()).isEqualTo(expected);
     }
 }

@@ -1,6 +1,5 @@
 package de.aaschmid.gradle.plugins.cpd.test
 
-import spock.lang.Ignore
 import spock.lang.Issue
 
 import java.nio.file.Files
@@ -40,7 +39,7 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
                     text.required = false
                     xml.required = false
                 }
-                source = '.'
+                source = ${testPath(JAVA, 'de/aaschmid/foo')}
             }
         """.stripIndent()
 
@@ -523,7 +522,7 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
 
         def report = file('build/reports/cpd/cpdCheck.csv')
         report.exists()
-        report.text =~ /6,15,2,20,.*(duplicate|test)\/Test\.java,20,.*(duplicate|test)\/Test\.java/
+        reportText(report) =~ /6,15,2,20,.*(duplicate|test)\/Test\.java,20,.*(duplicate|test)\/Test\.java/
     }
 
     def "Cpd should not fail if skipDuplicateFiles on duplicate files"() {
@@ -548,7 +547,6 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
         !(report.text =~ /<duplication/)
     }
 
-    @Ignore("no clue why they are failing and iirc they worked earlier that they already ...")
     def "Cpd should fail if failOnError on files containing lexical errors"() {
         given:
         buildFileWithPluginAndRepos() << """
@@ -568,7 +566,7 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
 
         def report = file('build/reports/cpd/cpdCheck.xml')
         report.exists()
-        report.text =~ /msg="LexException: Lexical error in file '.*\/de\/aaschmid\/lexical\/Error.java' at line 11, column 1: &lt;EOF&gt; after : &#34;&#34; \(in lexical state IN_FORMAL_COMMENT\)">/
+        reportText(report) =~ /msg="LexException: Lexical error in file '.*\/de\/aaschmid\/lexical\/Error.java' at line 11, column 1: &lt;EOF&gt; after : &#34;&#34; \(in lexical state IN_FORMAL_COMMENT\)">/
     }
 
     def "Cpd should not fail if not failOnError on files containing lexical errors"() {
@@ -590,7 +588,7 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
 
         def report = file('build/reports/cpd/cpdCheck.xml')
         report.exists()
-        report.text =~ /msg="LexException: Lexical error in file '.*\/de\/aaschmid\/lexical\/Error.java' at line 11, column 1: &lt;EOF&gt; after : &#34;&#34; \(in lexical state IN_FORMAL_COMMENT\)">/
+        reportText(report) =~ /msg="LexException: Lexical error in file '.*\/de\/aaschmid\/lexical\/Error.java' at line 11, column 1: &lt;EOF&gt; after : &#34;&#34; \(in lexical state IN_FORMAL_COMMENT\)">/
     }
 
     def "Cpd should fail if failOnViolation on files containing duplicates"() {
@@ -615,7 +613,6 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
       report.text.contains('<duplication lines="6" tokens="15">')
     }
 
-    @Ignore("no clue why they are failing and iirc they worked earlier that they already ...")
     def "Cpd should not fail if not failOnViolation on files containing duplicates"() {
       given:
       buildFileWithPluginAndRepos() << """
@@ -721,7 +718,7 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
             """.stripIndent()
 
         when:
-        def result = runWithoutDebug('--configuration-cache', 'cpdCheck')
+        def result = run('--configuration-cache', 'cpdCheck')
 
         then:
         result.task(':cpdCheck').outcome == SUCCESS
@@ -730,13 +727,13 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
 
         def report = file('build/reports/cpd/cpdCheck.csv')
         report.exists()
-        report.text == "lines,tokens,occurrences\n" // empty
+        report.text == "lines,tokens,occurrences${System.lineSeparator()}" // empty
 
         when:
         report.delete() // remove report in order to force re-execution of `cpdCheck`
 
         and:
-        def result2 = runWithoutDebug('--configuration-cache', 'cpdCheck')
+        def result2 = run('--configuration-cache', 'cpdCheck')
 
         then:
         result2.task(':cpdCheck').outcome == SUCCESS
@@ -745,6 +742,6 @@ class CpdAcceptanceTest extends IntegrationBaseSpec {
 
         def report2 = file('build/reports/cpd/cpdCheck.csv')
         report2.exists()
-        report.text == "lines,tokens,occurrences\n" // empty
+        report.text == "lines,tokens,occurrences${System.lineSeparator()}" // empty
     }
 }

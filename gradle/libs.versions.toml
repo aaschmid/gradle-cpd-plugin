@@ -1,0 +1,18 @@
+[versions]
+assertj = "3.27.3"
+jacoco = "0.8.12"
+# 'junit' and 'spock' have no library entry on purpose, they are consumed by JvmTestSuite's useJUnitJupiter()/useSpock()
+junit = "5.11.4"
+mockito = "5.15.2"
+# Also the default 'toolVersion' of the plugin, see CpdPlugin
+pmd = "7.7.0"
+spock = "2.4-groovy-4.0"
+
+[libraries]
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+mockito-junit-jupiter = { module = "org.mockito:mockito-junit-jupiter", version.ref = "mockito" }
+pmd-dist = { module = "net.sourceforge.pmd:pmd-dist", version.ref = "pmd" }
+
+[plugins]
+plugin-publish = { id = "com.gradle.plugin-publish", version = "1.3.1" }
