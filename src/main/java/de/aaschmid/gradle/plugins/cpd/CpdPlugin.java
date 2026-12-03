@@ -1,6 +1,5 @@
 package de.aaschmid.gradle.plugins.cpd;
 
-import java.io.File;
 import java.util.Optional;
 
 import org.gradle.api.Incubating;
@@ -9,9 +8,6 @@ import org.gradle.api.Project;
 import org.gradle.api.Task;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.execution.TaskExecutionGraph;
-import org.gradle.api.file.ProjectLayout;
-import org.gradle.api.internal.ConventionMapping;
-import org.gradle.api.internal.IConventionAware;
 import org.gradle.api.logging.Logger;
 import org.gradle.api.logging.Logging;
 import org.gradle.api.plugins.JavaBasePlugin;
@@ -89,6 +85,19 @@ public class CpdPlugin implements Plugin<Project> {
     private CpdExtension createExtension(Project project) {
         CpdExtension extension = project.getExtensions().create("cpd", CpdExtension.class);
         extension.setToolVersion("7.7.0");
+        extension.getEncoding().convention(project.getProviders().systemProperty("file.encoding"));
+        extension.getFailOnError().convention(true);
+        extension.getFailOnViolation().convention(true);
+        extension.getIgnoreAnnotations().convention(false);
+        extension.getIgnoreIdentifiers().convention(false);
+        extension.getIgnoreLiterals().convention(false);
+        extension.getLanguage().convention("java");
+        extension.getMinimumTokenCount().convention(50);
+        extension.getSkipDuplicateFiles().convention(false);
+        extension.getSkipBlocks().convention(true);
+        extension.getSkipBlocksPattern().convention("#if 0|#endif");
+        extension.getReportsDirectory().convention(
+                project.getExtensions().getByType(ReportingExtension.class).getBaseDirectory().dir("cpd"));
         return extension;
     }
 
@@ -96,7 +105,6 @@ public class CpdPlugin implements Plugin<Project> {
         Configuration configuration = project.getConfigurations().create("cpd");
         configuration.setDescription("The CPD libraries to be used for this project.");
         configuration.setTransitive(true);
-        configuration.setVisible(false);
 
         configuration.defaultDependencies(d ->
                 d.add(project.getDependencies().create("net.sourceforge.pmd:pmd-dist:" + extension.getToolVersion())));
@@ -104,31 +112,29 @@ public class CpdPlugin implements Plugin<Project> {
 
     /** Set up task defaults for every created {@link Cpd} task. */
     private void setupTaskDefaults(Project project, CpdExtension extension) {
+        ProviderFactory providers = project.getProviders();
         project.getTasks().withType(Cpd.class).configureEach(task -> {
-            ConventionMapping taskMapping = task.getConventionMapping();
-            taskMapping.map("encoding", extension::getEncoding);
-            taskMapping.map("failOnError", extension::isFailOnError);
-            taskMapping.map("failOnViolation", extension::isFailOnViolation);
-            taskMapping.map("ignoreAnnotations", extension::isIgnoreAnnotations);
-            taskMapping.map("ignoreIdentifiers", extension::isIgnoreIdentifiers);
-            taskMapping.map("ignoreFailures", extension::isIgnoreFailures);
-            taskMapping.map("ignoreLiterals", extension::isIgnoreLiterals);
-            taskMapping.map("language", extension::getLanguage);
-            taskMapping.map("minimumTokenCount", extension::getMinimumTokenCount);
-            taskMapping.map("pmdClasspath", () -> project.getConfigurations().findByName("cpd"));
-            taskMapping.map("skipDuplicateFiles", extension::isSkipDuplicateFiles);
-            taskMapping.map("skipBlocks", extension::isSkipBlocks);
-            taskMapping.map("skipBlocksPattern", extension::getSkipBlocksPattern);
+            task.getEncoding().convention(extension.getEncoding());
+            task.getFailOnError().convention(extension.getFailOnError());
+            task.getFailOnViolation().convention(extension.getFailOnViolation());
+            task.getIgnoreAnnotations().convention(extension.getIgnoreAnnotations());
+            task.getIgnoreIdentifiers().convention(extension.getIgnoreIdentifiers());
+            task.getIgnoreFailuresProperty().convention(providers.provider(extension::isIgnoreFailures));
+            task.getIgnoreLiterals().convention(extension.getIgnoreLiterals());
+            task.getLanguage().convention(extension.getLanguage());
+            task.getMinimumTokenCount().convention(extension.getMinimumTokenCount());
+            task.getPmdClasspath().convention(project.getConfigurations().named("cpd"));
+            task.getSkipDuplicateFiles().convention(extension.getSkipDuplicateFiles());
+            task.getSkipBlocks().convention(extension.getSkipBlocks());
+            task.getSkipBlocksPattern().convention(extension.getSkipBlocksPattern());
 
-            ConventionMapping extensionMapping = ((IConventionAware) extension).getConventionMapping();
-            extensionMapping.map("reportsDir", () -> project.getExtensions().getByType(ReportingExtension.class).file("cpd"));
-
-            ProjectLayout layout = project.getLayout();
-            ProviderFactory providers = project.getProviders();
             task.getReports().all(report -> {
                 report.getRequired().convention("xml".equals(report.getName()));
-                report.getOutputLocation().convention(layout.getProjectDirectory().file(providers.provider(() ->
-                    new File(extension.getReportsDir(), task.getName() + "." + report.getName()).getAbsolutePath())));
+                report.getOutputLocation().convention(
+                        extension.getReportsDirectory().file(task.getName() + "." + report.getName()));
+                if (report instanceof CpdXmlFileReport) {
+                    ((CpdXmlFileReport) report).getEncoding().convention(task.getEncoding());
+                }
             });
         });
     }

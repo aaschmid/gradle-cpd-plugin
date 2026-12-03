@@ -1,18 +1,11 @@
 package de.aaschmid.gradle.plugins.cpd.internal;
 
+import javax.inject.Inject;
+
 import groovy.lang.Closure;
 import org.gradle.api.Task;
-import org.gradle.api.file.ProjectLayout;
-import org.gradle.api.internal.IConventionAware;
-import org.gradle.api.internal.provider.DefaultProvider;
-import org.gradle.api.provider.Provider;
 import org.gradle.api.reporting.Report;
 import org.gradle.api.reporting.SingleFileReport;
-import org.gradle.api.tasks.Internal;
-import org.gradle.api.tasks.OutputFile;
-
-import javax.inject.Inject;
-import java.io.File;
 
 public abstract class CpdReportInternal implements SingleFileReport {
 
@@ -23,36 +16,15 @@ public abstract class CpdReportInternal implements SingleFileReport {
     public CpdReportInternal(String name, Task task) {
         this.name = name;
         this.task = task;
-        getRequired().convention(false);
-        getOutputLocation().convention(getProjectLayout().file(new DefaultProvider<>(() -> {
-            return ((IConventionAware) CpdReportInternal.this).getConventionMapping().getConventionValue(null, "destination", false);
-        })));
-    }
-
-    @Inject
-    protected ProjectLayout getProjectLayout() {
-        throw new UnsupportedOperationException();
     }
 
     @Override
     public Report configure(Closure cl) {
-        final Closure closure = (Closure) cl.clone();
+        final Closure<?> closure = (Closure<?>) cl.clone();
         closure.setResolveStrategy(Closure.DELEGATE_FIRST);
         closure.setDelegate(this);
         closure.call(this);
         return this;
-    }
-
-    @Override
-    @OutputFile
-    public File getDestination() {
-        return getOutputLocation().getAsFile().getOrNull();
-    }
-
-    @Override
-    @Internal
-    public boolean isEnabled() {
-        return getRequired().get();
     }
 
     @Override
@@ -66,28 +38,7 @@ public abstract class CpdReportInternal implements SingleFileReport {
     }
 
     @Override
-    public void setDestination(Provider<File> provider) {
-        getOutputLocation().fileProvider(provider);
-    }
-
-    @Override
-    public void setDestination(File file) {
-        getOutputLocation().fileValue(file);
-    }
-
-    @Override
-    public void setEnabled(Provider<Boolean> enabled) {
-        getRequired().set(enabled);
-    }
-
-    @Override
-    public void setEnabled(boolean enabled) {
-        getRequired().set(enabled);
-    }
-
-    @Override
     public OutputType getOutputType() {
         return OutputType.FILE;
     }
-
 }

@@ -1,10 +1,7 @@
-[![TravisCI](https://travis-ci.org/aaschmid/gradle-cpd-plugin.svg?branch=master)](https://travis-ci.org/aaschmid/gradle-cpd-plugin)
 [![CircleCI](https://circleci.com/gh/aaschmid/gradle-cpd-plugin.svg?style=svg)](https://circleci.com/gh/aaschmid/gradle-cpd-plugin)
-[![Coverage Status](https://coveralls.io/repos/github/aaschmid/gradle-cpd-plugin/badge.svg?branch=master)](https://coveralls.io/github/aaschmid/gradle-cpd-plugin?branch=master)
 [![codecov](https://codecov.io/gh/aaschmid/gradle-cpd-plugin/branch/master/graph/badge.svg)](https://codecov.io/gh/aaschmid/gradle-cpd-plugin)
 [![codebeat badge](https://codebeat.co/badges/ea643af5-89e9-4b6c-8d46-11199fcac3b5)](https://codebeat.co/projects/github-com-aaschmid-gradle-cpd-plugin)
 [![Maven Central](https://maven-badges.herokuapp.com/maven-central/de.aaschmid/gradle-cpd-plugin/badge.svg)](http://search.maven.org/#search%7Cgav%7C1%7Cg%3A%22de.aaschmid%22%20AND%20a%3A%22gradle-cpd-plugin%22)
-[![Bintray](https://api.bintray.com/packages/aaschmid/gradle-plugins/gradle-cpd-plugin/images/download.svg)](https://bintray.com/aaschmid/gradle-plugins/gradle-cpd-plugin/_latestVersion)
 [![license](https://img.shields.io/github/license/aaschmid/gradle-cpd-plugin.svg)](https://github.com/aaschmid/gradle-cpd-plugin)
 [![Issues](https://img.shields.io/github/issues/aaschmid/gradle-cpd-plugin.svg)](https://github.com/aaschmid/gradle-cpd-plugin/issues)
 [![Forks](https://img.shields.io/github/forks/aaschmid/gradle-cpd-plugin.svg)](https://github.com/aaschmid/gradle-cpd-plugin/network)
@@ -33,9 +30,10 @@ https://plugins.gradle.org/plugin/de.aaschmid.cpd.
 Requirements
 ------------
 
-This plugin requires [PMD](https://pmd.github.io/) greater or equal to version 7.4.0 such that ```toolVersion >= '7.4.0'```.
+This plugin requires [Gradle](http://gradle.org) 9.0 or higher, Java 17 or higher, and
+[PMD](https://pmd.github.io/) greater or equal to version 7.4.0 such that ```toolVersion >= '7.4.0'```.
 
-You can use older versions of this plugin if you want to use older versions of PMD (see table below).
+You can use older versions of this plugin if you want to use older versions of Gradle, Java or PMD (see table below).
 
 ### Supported versions
 
@@ -55,8 +53,16 @@ You can use older versions of this plugin if you want to use older versions of P
 | [v3.3][]      | >= 6.6       | 6.10.0 - 6.x | >= 8   |
 | [v3.4][]      | >= 7.4       | >= 7.0.0     | >= 8   |
 | [v3.5][]      | >= 7.4       | >= 7.4.0     | >= 8   |
+| [v4.0][]      | >= 9.0       | >= 7.4.0     | >= 17  |
 
 ¹: Java version may additionally depend on [PMD][]s version which is might not be properly reflected here.
+
+### Migrating to v4.0
+
+[v4.0][] requires Gradle 9 and Java 17 and does not work on Gradle 8 or below. All task and extension options are now
+lazy [properties](https://docs.gradle.org/current/userguide/lazy_configuration.html), so plain setters like
+```setMinimumTokenCount(50)``` are gone. The Groovy and Kotlin DSLs are unaffected (```minimumTokenCount = 50``` keeps
+working), but code configuring tasks from Java needs ```getMinimumTokenCount().set(50)``` instead.
 
 Usage
 -----
@@ -66,23 +72,20 @@ This plugin is available using either the new [Gradle plugins DSL](https://gradl
 
 ```groovy
 plugins {
-    id 'de.aaschmid.cpd' version '3.4'
+    id 'de.aaschmid.cpd' version '4.0'
 }
 ```
 
 or the old fashion [buildscript block](https://gradle.org/docs/current/userguide/plugins.html#sec:applying_plugins_buildscript)
-from [Maven Central](http://search.maven.org/#search|ga|1|gradle-cpd-plugin) or
-[jCenter](https://bintray.com/aaschmid/gradle-plugins/gradle-cpd-plugin/view).
+from [Maven Central](http://search.maven.org/#search|ga|1|gradle-cpd-plugin).
 ```groovy
 buildscript {
     repositories {
-        // choose your preferred one
         mavenCentral()
-        jcenter()
     }
 
     dependencies {
-        classpath 'de.aaschmid:gradle-cpd-plugin:3.4'
+        classpath 'de.aaschmid:gradle-cpd-plugin:4.0'
     }
 }
 apply plugin: 'de.aaschmid.cpd'
@@ -142,8 +145,8 @@ cpd {
 // optional - default report is xml and default sources are 'main' and 'test'
 cpdCheck {
     reports {
-        text.enabled = true
-        xml.enabled = false
+        text.required = true
+        xml.required = false
     }
     source = sourceSets.main.allJava // only java, groovy and scala classes in 'main' sourceSets
 }
@@ -189,7 +192,7 @@ tasks.register<Cpd>("cpdKotlin") {
 
     allprojects.forEach { project ->
         project.plugins.withType<JavaPlugin> {
-            project.convention.getPlugin<JavaPluginConvention>().sourceSets.configureEach {
+            project.the<SourceSetContainer>().configureEach {
                 allJava.srcDirTrees.forEach { this@register.source(it) }
             }
         }
@@ -226,7 +229,6 @@ e.g. using ```cpdCheck { }```:
 | language           | ```'java'```         |                            | [v0.4][] |
 | minimumTokenCount  | ```50```             |                            | [v0.1][] |
 | skipDuplicateFiles | ```false```          |                            | [v0.5][] |
-| skipLexicalErrors  | ```false```          |                            | [v0.5][] |
 | skipBlocks         | ```true```           | ```'cpp'```                | [v0.4][] |
 | skipBlocksPattern  | ```'#if 0\|#endif'``` | ```'cpp'```               | [v0.4][] |
 
@@ -280,3 +282,4 @@ get these dependencies in your ```localMaven()``` repository as the test cases l
 [v3.3]: /../../releases/tag/v3.3
 [v3.4]: /../../releases/tag/v3.4
 [v3.5]: /../../releases/tag/v3.5
+[v4.0]: /../../releases/tag/v4.0

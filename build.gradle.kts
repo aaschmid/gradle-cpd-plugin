@@ -5,64 +5,74 @@ import java.time.format.DateTimeFormatter
 plugins {
     groovy
     jacoco
-    id("com.github.kt3k.coveralls") version "2.11.0"
 
     `java-gradle-plugin`
 
-    id("com.gradle.plugin-publish") version "0.13.0"
+    alias(libs.plugins.plugin.publish)
 }
 
 description = "Gradle plugin to find duplicate code using PMDs copy/paste detection (= CPD)"
 group = "de.aaschmid"
-version = "3.6-SNAPSHOT"
-
-val isBuildOnJenkins by extra(System.getenv("BUILD_TAG")?.startsWith("jenkins-") ?: false)
+version = "4.0-SNAPSHOT"
 
 repositories {
     mavenCentral()
 }
 
-sourceSets {
-    register("integTest") {
-        compileClasspath += main.get().output + test.get().output
-        runtimeClasspath += main.get().output + test.get().output
-    }
+dependencies {
+    compileOnly(libs.pmd.dist)
 }
 
-dependencies {
-    compileOnly("net.sourceforge.pmd:pmd-dist:7.7.0")
+testing {
+    suites {
+        getByName<JvmTestSuite>("test") {
+            useJUnitJupiter(libs.versions.junit)
+            dependencies {
+                implementation(libs.pmd.dist)
+                implementation(libs.assertj.core)
+                implementation(libs.mockito.core)
+                implementation(libs.mockito.junit.jupiter)
+            }
+        }
 
-    testImplementation("net.sourceforge.pmd:pmd-dist:7.7.0")
-    testImplementation("com.google.guava:guava:33.1.0-jre")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-    testImplementation("org.assertj:assertj-core:3.25.3")
-    testImplementation("org.mockito:mockito-core:5.11.0")
-    testImplementation("org.mockito:mockito-junit-jupiter:5.11.0")
-
-    "integTestImplementation"("org.assertj:assertj-core:3.25.3")
-    "integTestImplementation"("org.junit.vintage:junit-vintage-engine:5.10.2")
-    "integTestImplementation"("org.spockframework:spock-core:2.3-groovy-3.0") {
-        exclude(module = "groovy-all")
+        register<JvmTestSuite>("integTest") {
+            useSpock(libs.versions.spock)
+            dependencies {
+                implementation(project())
+                implementation(libs.assertj.core)
+            }
+            sources {
+                // 'integTest' reuses TestFileResolver and friends from the 'test' source set
+                compileClasspath += sourceSets.test.get().output
+                runtimeClasspath += sourceSets.test.get().output
+            }
+            targets.configureEach {
+                testTask {
+                    inputs.files(tasks.jar)
+                    shouldRunAfter(tasks.test)
+                }
+            }
+        }
     }
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
-
     withJavadocJar()
     withSourcesJar()
 }
 
 jacoco {
-    toolVersion = "0.8.12"
+    toolVersion = libs.versions.jacoco.get()
 }
 
 tasks {
+    withType<JavaCompile>().configureEach {
+        options.release = 17
+        options.compilerArgs.addAll(listOf("-Xlint:deprecation", "-Xlint:unchecked"))
+    }
+
     named<Javadoc>("javadoc") {
-        if (JavaVersion.current().isJava9Compatible) {
-            (options as StandardJavadocDocletOptions).addBooleanOption("html5", true)
-        }
+        (options as StandardJavadocDocletOptions).addBooleanOption("html5", true)
     }
 
     jar {
@@ -83,49 +93,44 @@ tasks {
         }
     }
 
-    test {
-        ignoreFailures = isBuildOnJenkins
-
-        useJUnitPlatform()
+    withType<Test>().configureEach {
         testLogging {
             exceptionFormat = TestExceptionFormat.FULL
         }
     }
 
-    val integTest = register("integTest", Test::class) {
-        inputs.files(jar)
-        shouldRunAfter(test)
-
-        ignoreFailures = isBuildOnJenkins
-
-        testClassesDirs = sourceSets.named("integTest").get().output.classesDirs
-        classpath = sourceSets.named("integTest").get().runtimeClasspath
-
-        useJUnitPlatform()
-    }
-
     check {
-        dependsOn(integTest)
+        dependsOn(testing.suites.named("integTest"))
     }
 
     jacocoTestReport {
-        executionData(withType(Test::class).toSet())
+        val testTasks = withType(Test::class)
+        // Spread so that the 'Task...' overload resolves each task's JaCoCo exec file instead of its task outputs
+        executionData(*testTasks.toTypedArray())
         reports {
-            xml.required.set(true)
-            html.required.set(false)
+            xml.required = true
+            html.required = false
         }
-        dependsOn(withType(Test::class))
+        dependsOn(testTasks)
     }
 }
 
 gradlePlugin {
-    pluginSourceSet(sourceSets.main.get())
-    testSourceSets(sourceSets.test.get(), sourceSets.named("integTest").get())
+    website = "https://github.com/aaschmid/gradle-cpd-plugin"
+    vcsUrl = "https://github.com/aaschmid/gradle-cpd-plugin"
+
+    testSourceSets(
+            testing.suites.named<JvmTestSuite>("test").get().sources,
+            testing.suites.named<JvmTestSuite>("integTest").get().sources,
+    )
 
     plugins {
         create("cpd") {
             id = "de.aaschmid.cpd"
             implementationClass = "de.aaschmid.gradle.plugins.cpd.CpdPlugin"
+            displayName = "Gradle CPD plugin"
+            description = "A Gradle plugin to find duplicate code using PMDs copy/paste detection (= CPD)."
+            tags = listOf("duplicates", "cpd", "copy-paste-detection")
         }
     }
 }
@@ -137,25 +142,3 @@ gradlePlugin {
 //   1. Prepare ~/.gradle/gradle.properties in order to contain signing keys and required passwords for publishing
 //   2. "./gradlew build publishPlugin"
 //   3. Finish milestone and release on Github
-
-val isReleaseVersion by extra(!project.version.toString().endsWith("-SNAPSHOT"))
-
-// See documentation on https://plugins.gradle.org/docs/publish-plugin
-pluginBundle {
-    website = "https://github.com/aaschmid/gradle-cpd-plugin"
-    vcsUrl = "https://github.com/aaschmid/gradle-cpd-plugin"
-
-    description = "A Gradle plugin to find duplicate code using PMDs copy/paste detection (= CPD)."
-    tags = listOf("duplicates", "cpd", "copy-paste-detection")
-
-    (plugins) {
-        "cpd" {
-            displayName = "Gradle CPD plugin"
-        }
-    }
-
-    mavenCoordinates {
-        groupId = project.group as String
-        artifactId = "gradle-cpd-plugin"
-    }
-}
