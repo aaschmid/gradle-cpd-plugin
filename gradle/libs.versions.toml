@@ -3,7 +3,7 @@ assertj = "3.27.3"
 jacoco = "0.8.14"
 # 'junit' and 'spock' have no library entry on purpose, they are consumed by JvmTestSuite's useJUnitJupiter()/useSpock()
 junit = "5.11.4"
-mockito = "5.20.0"
+mockito = "5.25.0"
 # Also the default 'toolVersion' of the plugin, see CpdPlugin
 pmd = "7.7.0"
 spock = "2.4-groovy-4.0"
