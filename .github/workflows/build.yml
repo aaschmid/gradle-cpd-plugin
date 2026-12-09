@@ -22,7 +22,7 @@ jobs:
 
       # Gradle caches are JDK-specific (e.g. instrumented jars), so the JDK
       # version must be part of the cache key
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
