@@ -11,10 +11,15 @@ build-job: &build-job
 
         - run: ./gradlew --build-cache build
 
-        # - run:
-        #     command: |
-        #         ./gradlew jacocoTestReport
-        #         bash <(curl -s https://codecov.io/bash)
+        - run:
+            name: Upload coverage to Codecov
+            command: |
+                if [ "$CIRCLE_JOB" != "jdk17" ]; then echo "Coverage is uploaded from the jdk17 job only - skipping."; exit 0; fi
+                if [ -z "$CODECOV_TOKEN" ]; then echo "CODECOV_TOKEN is not set - skipping coverage upload."; exit 0; fi
+                ./gradlew jacocoTestReport
+                curl -Os https://cli.codecov.io/latest/linux/codecov
+                chmod +x codecov
+                ./codecov upload-process -f build/reports/jacoco/test/jacocoTestReport.xml
 
         - save_cache:
             paths:
@@ -25,10 +30,6 @@ build-job: &build-job
             path: ./build/test-results
 
 jobs:
-    jdk11:
-        docker:
-            - image: cimg/openjdk:11.0
-        <<: *build-job
     jdk17:
         docker:
             - image: cimg/openjdk:17.0
@@ -37,16 +38,15 @@ jobs:
         docker:
             - image: cimg/openjdk:21.0
         <<: *build-job
-    jdk22:
+    jdk25:
         docker:
-            - image: cimg/openjdk:22.0
+            - image: cimg/openjdk:25.0
         <<: *build-job
 
 workflows:
     version: 2
     build:
         jobs:
-            - jdk11
             - jdk17
-            # - jdk21 -> Gradle's groovy not compatible
-            # - jdk22 -> no jdk available yet
+            - jdk21
+            - jdk25

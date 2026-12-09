@@ -1,9 +1,8 @@
 package de.aaschmid.gradle.plugins.cpd;
 
 import java.io.File;
-import java.nio.charset.Charset;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import de.aaschmid.gradle.plugins.cpd.test.GradleExtension;
@@ -21,9 +20,8 @@ import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.plugins.ReportingBasePlugin;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
-import org.gradle.language.base.plugins.LanguageBasePlugin;
 import org.gradle.language.base.plugins.LifecycleBasePlugin;
-import org.gradle.language.cpp.plugins.CppPlugin;
+import org.gradle.language.cpp.plugins.CppLibraryPlugin;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,18 +44,18 @@ class CpdPluginTest {
 
     @Test
     void CpdPlugin_shouldCreateAndConfigureCpdExtension(CpdExtension cpd) {
-        assertThat(cpd.getEncoding()).isNull();
-        assertThat(cpd.isFailOnError()).isTrue();
-        assertThat(cpd.isFailOnViolation()).isTrue();
-        assertThat(cpd.isIgnoreAnnotations()).isFalse();
-        assertThat(cpd.isIgnoreIdentifiers()).isFalse();
+        assertThat(cpd.getEncoding().get()).isEqualTo(System.getProperty("file.encoding"));
+        assertThat(cpd.getFailOnError().get()).isTrue();
+        assertThat(cpd.getFailOnViolation().get()).isTrue();
+        assertThat(cpd.getIgnoreAnnotations().get()).isFalse();
+        assertThat(cpd.getIgnoreIdentifiers().get()).isFalse();
         assertThat(cpd.isIgnoreFailures()).isFalse();
-        assertThat(cpd.isIgnoreLiterals()).isFalse();
-        assertThat(cpd.getLanguage()).isEqualTo("java");
-        assertThat(cpd.getMinimumTokenCount()).isEqualTo(50);
-        assertThat(cpd.isSkipDuplicateFiles()).isFalse();
-        assertThat(cpd.isSkipBlocks()).isTrue();
-        assertThat(cpd.getSkipBlocksPattern()).isEqualTo(CpdLanguagePropertiesDefaults.DEFAULT_SKIP_BLOCKS_PATTERN);
+        assertThat(cpd.getIgnoreLiterals().get()).isFalse();
+        assertThat(cpd.getLanguage().get()).isEqualTo("java");
+        assertThat(cpd.getMinimumTokenCount().get()).isEqualTo(50);
+        assertThat(cpd.getSkipDuplicateFiles().get()).isFalse();
+        assertThat(cpd.getSkipBlocks().get()).isTrue();
+        assertThat(cpd.getSkipBlocksPattern().get()).isEqualTo(CpdLanguagePropertiesDefaults.DEFAULT_SKIP_BLOCKS_PATTERN);
         assertThat(cpd.getToolVersion()).isEqualTo("7.7.0");
     }
 
@@ -69,67 +67,66 @@ class CpdPluginTest {
         assertThat(cpdConfiguration.getExtendsFrom()).isEmpty();
         assertThat(cpdConfiguration.getState()).isEqualTo(State.UNRESOLVED);
         assertThat(cpdConfiguration.isTransitive()).isTrue();
-        assertThat(cpdConfiguration.isVisible()).isFalse();
     }
 
     @Test
-    void CpdPlugin_shouldCreateAndConfigureCpdCheckTaskWithCorrectDefaultValues(Project project, Configuration cpdConfiguration, TaskProvider<Cpd> cpdCheck) {
+    void CpdPlugin_shouldCreateAndConfigureCpdCheckTaskWithCorrectDefaultValues(Project project, TaskProvider<Cpd> cpdCheck) {
         Cpd t = cpdCheck.get();
 
         assertThat(t).isInstanceOf(Cpd.class);
         assertThat(t.getDescription()).isEqualTo("Run CPD analysis for all sources");
         assertThat(t.getGroup()).isNull();
 
-        assertThat(t.getEncoding()).isNull();
-        assertThat(t.getEncodingOrFallback()).isEqualTo(Charset.defaultCharset().displayName());
-        assertThat(t.getFailOnError()).isTrue();
-        assertThat(t.getFailOnViolation()).isTrue();
-        assertThat(t.getIgnoreAnnotations()).isFalse();
+        assertThat(t.getEncoding().get()).isEqualTo(System.getProperty("file.encoding"));
+        assertThat(t.getFailOnError().get()).isTrue();
+        assertThat(t.getFailOnViolation().get()).isTrue();
+        assertThat(t.getIgnoreAnnotations().get()).isFalse();
         assertThat(t.getIgnoreFailures()).isFalse();
-        assertThat(t.getIgnoreIdentifiers()).isFalse();
-        assertThat(t.getIgnoreLiterals()).isFalse();
-        assertThat(t.getLanguage()).isEqualTo("java");
-        assertThat(t.getMinimumTokenCount()).isEqualTo(50);
-
-        assertThat(t.getPmdClasspath()).isEqualTo(cpdConfiguration);
+        assertThat(t.getIgnoreIdentifiers().get()).isFalse();
+        assertThat(t.getIgnoreLiterals().get()).isFalse();
+        assertThat(t.getLanguage().get()).isEqualTo("java");
+        assertThat(t.getMinimumTokenCount().get()).isEqualTo(50);
 
         assertThat(t.getReports().getCsv().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/reports/cpd/cpdCheck.csv"));
         assertThat(t.getReports().getCsv().getRequired().get()).isFalse();
+        assertThat(t.getReports().getCsv().getSeparator().get()).isEqualTo(CpdCsvFileReport.DEFAULT_SEPARATOR);
+        assertThat(t.getReports().getCsv().getIncludeLineCount().get()).isEqualTo(CpdCsvFileReport.DEFAULT_INCLUDE_LINE_COUNT);
         assertThat(t.getReports().getText().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/reports/cpd/cpdCheck.text"));
         assertThat(t.getReports().getText().getRequired().get()).isFalse();
+        assertThat(t.getReports().getText().getLineSeparator().get()).isEqualTo(CpdTextFileReport.DEFAULT_LINE_SEPARATOR);
+        assertThat(t.getReports().getText().getTrimLeadingCommonSourceWhitespaces().get())
+                .isEqualTo(CpdTextFileReport.DEFAULT_TRIM_LEADING_COMMON_SOURCE_WHITESPACE);
         assertThat(t.getReports().getVs().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/reports/cpd/cpdCheck.vs"));
         assertThat(t.getReports().getVs().getRequired().get()).isFalse();
         assertThat(t.getReports().getXml().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/reports/cpd/cpdCheck.xml"));
         assertThat(t.getReports().getXml().getRequired().get()).isTrue();
+        assertThat(t.getReports().getXml().getEncoding().get()).isEqualTo(System.getProperty("file.encoding"));
 
-        assertThat(t.getSkipDuplicateFiles()).isFalse();
-        assertThat(t.getSkipBlocks()).isTrue();
-        assertThat(t.getSkipBlocksPattern()).isEqualTo(CpdLanguagePropertiesDefaults.DEFAULT_SKIP_BLOCKS_PATTERN);
+        assertThat(t.getSkipDuplicateFiles().get()).isFalse();
+        assertThat(t.getSkipBlocks().get()).isTrue();
+        assertThat(t.getSkipBlocksPattern().get()).isEqualTo(CpdLanguagePropertiesDefaults.DEFAULT_SKIP_BLOCKS_PATTERN);
 
         assertThat(t.getSource()).isEmpty();
     }
 
     @Test
-    void CpdPlugin_shouldConfigureProperDefaultsForAdditionalCpdTask(Project project, Configuration cpdConfiguration) {
-        Cpd t = project.getTasks().create("cpdCustom", Cpd.class);
+    void CpdPlugin_shouldConfigureProperDefaultsForAdditionalCpdTask(Project project) {
+        Cpd t = project.getTasks().register("cpdCustom", Cpd.class).get();
 
         // expect:
         assertThat(t).isInstanceOf(Cpd.class);
         assertThat(t.getDescription()).isNull();
         assertThat(t.getGroup()).isNull();
 
-        assertThat(t.getEncoding()).isNull();
-        assertThat(t.getEncodingOrFallback()).isEqualTo(Charset.defaultCharset().displayName());
-        assertThat(t.getFailOnError()).isTrue();
-        assertThat(t.getFailOnViolation()).isTrue();
-        assertThat(t.getIgnoreAnnotations()).isFalse();
+        assertThat(t.getEncoding().get()).isEqualTo(System.getProperty("file.encoding"));
+        assertThat(t.getFailOnError().get()).isTrue();
+        assertThat(t.getFailOnViolation().get()).isTrue();
+        assertThat(t.getIgnoreAnnotations().get()).isFalse();
         assertThat(t.getIgnoreFailures()).isFalse();
-        assertThat(t.getIgnoreIdentifiers()).isFalse();
-        assertThat(t.getIgnoreLiterals()).isFalse();
-        assertThat(t.getLanguage()).isEqualTo("java");
-        assertThat(t.getMinimumTokenCount()).isEqualTo(50);
-
-        assertThat(t.getPmdClasspath()).isEqualTo(cpdConfiguration);
+        assertThat(t.getIgnoreIdentifiers().get()).isFalse();
+        assertThat(t.getIgnoreLiterals().get()).isFalse();
+        assertThat(t.getLanguage().get()).isEqualTo("java");
+        assertThat(t.getMinimumTokenCount().get()).isEqualTo(50);
 
         assertThat(t.getReports().getCsv().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/reports/cpd/cpdCustom.csv"));
         assertThat(t.getReports().getCsv().getRequired().get()).isFalse();
@@ -140,24 +137,22 @@ class CpdPluginTest {
         assertThat(t.getReports().getXml().getOutputLocation().get().getAsFile()).isEqualTo(project.file("build/reports/cpd/cpdCustom.xml"));
         assertThat(t.getReports().getXml().getRequired().get()).isTrue();
 
-        assertThat(t.getSkipDuplicateFiles()).isFalse();
-        assertThat(t.getSkipBlocks()).isTrue();
-        assertThat(t.getSkipBlocksPattern()).isEqualTo(CpdLanguagePropertiesDefaults.DEFAULT_SKIP_BLOCKS_PATTERN);
+        assertThat(t.getSkipDuplicateFiles().get()).isFalse();
+        assertThat(t.getSkipBlocks().get()).isTrue();
+        assertThat(t.getSkipBlocksPattern().get()).isEqualTo(CpdLanguagePropertiesDefaults.DEFAULT_SKIP_BLOCKS_PATTERN);
 
         assertThat(t.getSource()).isEmpty();
     }
 
-    @SuppressWarnings("UnstableApiUsage")
     static Stream<Class<? extends Plugin<?>>> CpdPlugin_shouldAddCpdCheckTaskAsDependencyOfCheckLifecycleTaskIfPluginIsApplied() {
         return Stream.of(
                 LifecycleBasePlugin.class,
                 BasePlugin.class,
-                LanguageBasePlugin.class,
                 JavaBasePlugin.class,
 
                 JavaPlugin.class,
                 GroovyPlugin.class,
-                CppPlugin.class
+                CppLibraryPlugin.class
             );
     }
 
@@ -169,10 +164,9 @@ class CpdPluginTest {
 
         // Then:
         Task check = project.getTasks().getByName("check");
-        @SuppressWarnings("unchecked") Set<Task> dependencies = (Set<Task>) check.getTaskDependencies().getDependencies(check);
 
         assertThat(check.getDependsOn()).contains(cpdCheck);
-        assertThat(dependencies).contains(cpdCheck.get());
+        assertThat(new HashSet<Task>(check.getTaskDependencies().getDependencies(check))).contains(cpdCheck.get());
     }
 
     @Test
@@ -187,8 +181,7 @@ class CpdPluginTest {
 
         // Then:
         Cpd cpdTask = cpdCheck.get();
-        //noinspection unchecked
-        assertThat((Set<Task>) checkTask.getTaskDependencies().getDependencies(checkTask)).contains(cpdTask);
+        assertThat(new HashSet<Task>(checkTask.getTaskDependencies().getDependencies(checkTask))).contains(cpdTask);
         assertThat(cpdTask.getSource()).containsExactlyInAnyOrderElementsOf(testFilesRecurseIn(JAVA, "."));
     }
 
@@ -250,7 +243,7 @@ class CpdPluginTest {
     }
 
     @Test
-    void CpdPlugin_shouldAllowConfigureToolDependenciesExplicitlyViaToolVersionProperty(Project project, Configuration cpdConfiguration, CpdExtension cpd, TaskProvider<Cpd> cpdCheck) {
+    void CpdPlugin_shouldAllowConfigureToolDependenciesExplicitlyViaToolVersionProperty(Project project, CpdExtension cpd, TaskProvider<Cpd> cpdCheck) {
         // Given:
         project.getRepositories().mavenLocal();
         project.getRepositories().mavenCentral();
@@ -259,12 +252,11 @@ class CpdPluginTest {
         cpd.setToolVersion("5.2.1");
 
         // Then:
-        assertThat(cpdCheck.get().getPmdClasspath()).isEqualTo(cpdConfiguration);
-        assertThat(cpdConfiguration.resolve()).anyMatch(file -> file.getName().equals("pmd-core-5.2.1.jar"));
+        assertThat(cpdCheck.get().getPmdClasspath()).anyMatch(file -> file.getName().equals("pmd-core-5.2.1.jar"));
     }
 
     @Test
-    void CpdPlugin_shouldAllowConfigureToolDependenciesExplicitlyViaConfiguration(Project project, Configuration cpdConfiguration, TaskProvider<Cpd> cpdCheck) {
+    void CpdPlugin_shouldAllowConfigureToolDependenciesExplicitlyViaConfiguration(Project project, TaskProvider<Cpd> cpdCheck) {
         // Given:
         project.getRepositories().mavenLocal();
         project.getRepositories().mavenCentral();
@@ -273,60 +265,59 @@ class CpdPluginTest {
         project.getDependencies().add("cpd", "net.sourceforge.pmd:pmd:5.0.2");
 
         // Then:
-        assertThat(cpdCheck.get().getPmdClasspath()).isEqualTo(cpdConfiguration);
-        assertThat(cpdConfiguration.resolve()).anyMatch(file -> file.getName().equals("pmd-5.0.2.jar"));
+        assertThat(cpdCheck.get().getPmdClasspath()).anyMatch(file -> file.getName().equals("pmd-5.0.2.jar"));
     }
 
     @Test
     void CpdPlugin_shouldAllowConfigureCpdCheckTaskViaCpdExtension(Project project, CpdExtension cpd, TaskProvider<Cpd> cpdCheck) {
         // Given:
-        cpd.setEncoding("UTF-8");
-        cpd.setFailOnError(false);
-        cpd.setFailOnViolation(false);
-        cpd.setIgnoreAnnotations(true);
+        cpd.getEncoding().set("UTF-8");
+        cpd.getFailOnError().set(false);
+        cpd.getFailOnViolation().set(false);
+        cpd.getIgnoreAnnotations().set(true);
         cpd.setIgnoreFailures(true);
-        cpd.setIgnoreIdentifiers(true);
-        cpd.setIgnoreLiterals(true);
-        cpd.setLanguage("ruby");
-        cpd.setMinimumTokenCount(25);
-        cpd.setReportsDir(project.file("cpd-reports"));
-        cpd.setSkipDuplicateFiles(true);
-        cpd.setSkipBlocks(false);
-        cpd.setSkipBlocksPattern("<|>");
+        cpd.getIgnoreIdentifiers().set(true);
+        cpd.getIgnoreLiterals().set(true);
+        cpd.getLanguage().set("ruby");
+        cpd.getMinimumTokenCount().set(25);
+        cpd.getReportsDirectory().set(project.file("cpd-reports"));
+        cpd.getSkipDuplicateFiles().set(true);
+        cpd.getSkipBlocks().set(false);
+        cpd.getSkipBlocksPattern().set("<|>");
 
         // When:
         Cpd task = cpdCheck.get();
 
         // Then:
-        assertThat(task.getEncoding()).isEqualTo("UTF-8");
-        assertThat(task.getFailOnError()).isFalse();
-        assertThat(task.getFailOnViolation()).isFalse();
-        assertThat(task.getIgnoreAnnotations()).isTrue();
+        assertThat(task.getEncoding().get()).isEqualTo("UTF-8");
+        assertThat(task.getFailOnError().get()).isFalse();
+        assertThat(task.getFailOnViolation().get()).isFalse();
+        assertThat(task.getIgnoreAnnotations().get()).isTrue();
         assertThat(task.getIgnoreFailures()).isTrue();
-        assertThat(task.getIgnoreIdentifiers()).isTrue();
-        assertThat(task.getIgnoreLiterals()).isTrue();
-        assertThat(task.getLanguage()).isEqualTo("ruby");
-        assertThat(task.getMinimumTokenCount()).isEqualTo(25);
+        assertThat(task.getIgnoreIdentifiers().get()).isTrue();
+        assertThat(task.getIgnoreLiterals().get()).isTrue();
+        assertThat(task.getLanguage().get()).isEqualTo("ruby");
+        assertThat(task.getMinimumTokenCount().get()).isEqualTo(25);
         assertThat(task.getReports().getCsv().getOutputLocation().get().getAsFile()).isEqualTo(project.file("cpd-reports/cpdCheck.csv"));
         assertThat(task.getReports().getText().getOutputLocation().get().getAsFile()).isEqualTo(project.file("cpd-reports/cpdCheck.text"));
         assertThat(task.getReports().getVs().getOutputLocation().get().getAsFile()).isEqualTo(project.file("cpd-reports/cpdCheck.vs"));
         assertThat(task.getReports().getXml().getOutputLocation().get().getAsFile()).isEqualTo(project.file("cpd-reports/cpdCheck.xml"));
-        assertThat(task.getSkipDuplicateFiles()).isTrue();
-        assertThat(task.getSkipBlocks()).isFalse();
-        assertThat(task.getSkipBlocksPattern()).isEqualTo("<|>");
+        assertThat(task.getSkipDuplicateFiles().get()).isTrue();
+        assertThat(task.getSkipBlocks().get()).isFalse();
+        assertThat(task.getSkipBlocksPattern().get()).isEqualTo("<|>");
     }
 
     @Test
     void CpdPlugin_shouldAllowConfigureAdditionalCpdTaskViaExtension(Project project, CpdExtension cpd) {
         // Given:
-        cpd.setLanguage("php");
-        cpd.setMinimumTokenCount(250);
+        cpd.getLanguage().set("php");
+        cpd.getMinimumTokenCount().set(250);
 
         // When:
-        Cpd task = project.getTasks().create("cpdCustom", Cpd.class);
+        Cpd task = project.getTasks().register("cpdCustom", Cpd.class).get();
 
         // Then:
-        assertThat(task.getLanguage()).isEqualTo("php");
-        assertThat(task.getMinimumTokenCount()).isEqualTo(250);
+        assertThat(task.getLanguage().get()).isEqualTo("php");
+        assertThat(task.getMinimumTokenCount().get()).isEqualTo(250);
     }
 }

@@ -15,7 +15,7 @@ public class CpdReportsImpl extends Reports<SingleFileReport> implements CpdRepo
 
     @Inject
     public CpdReportsImpl(Cpd task, ObjectFactory objects) {
-        super(task.getProject(), SingleFileReport.class);
+        super(objects, SingleFileReport.class);
 
         final CpdCsvFileReportImpl csv = objects.newInstance(CpdCsvFileReportImpl.class, "csv", task);
         final CpdTextFileReportImpl text = objects.newInstance(CpdTextFileReportImpl.class, "text", task);

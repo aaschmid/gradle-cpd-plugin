@@ -1,5 +1,6 @@
 package de.aaschmid.gradle.plugins.cpd;
 
+import org.gradle.api.provider.Property;
 import org.gradle.api.reporting.SingleFileReport;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Optional;
@@ -17,12 +18,5 @@ public interface CpdXmlFileReport extends SingleFileReport {
      */
     @Input
     @Optional
-    String getEncoding();
-
-    /**
-     * @param encoding to be used when generating the XML report; defaults to {@link de.aaschmid.gradle.plugins.cpd.Cpd#getEncoding()} or if
-     * also not set to {@code System.getProperty("file.encoding")}.
-     * @see Cpd#getEncoding()
-     */
-    void setEncoding(String encoding);
+    Property<String> getEncoding();
 }

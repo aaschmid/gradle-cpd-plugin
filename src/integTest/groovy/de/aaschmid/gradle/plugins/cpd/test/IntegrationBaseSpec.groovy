@@ -20,8 +20,13 @@ abstract class IntegrationBaseSpec extends Specification {
     protected File buildFile
     protected File settingsFile
 
+    /** Paths are embedded into generated Groovy build scripts, where a native backslash would be read as an escape. */
+    private static String scriptPath(File file) {
+        return file.absolutePath.replace(File.separator, '/')
+    }
+
     protected static String testPath(Lang lang, String...relativePaths) {
-        return "['${relativePaths.collect{testFile(lang, it).getAbsolutePath()}.join("', '")}']"
+        return "['${relativePaths.collect{scriptPath(testFile(lang, it))}.join("', '")}']"
     }
 
     def setup() {
@@ -31,6 +36,8 @@ abstract class IntegrationBaseSpec extends Specification {
 
     protected File withSubProjects(String... subProjects) {
         if (subProjects.length > 0) {
+            // Gradle 9 rejects 'include' of a project whose directory does not exist
+            subProjects.each { testProjectDir.resolve(it).toFile().mkdirs() }
             settingsFile << """
                 include '${subProjects.join("', '")}'
             """.stripIndent()
@@ -60,12 +67,16 @@ abstract class IntegrationBaseSpec extends Specification {
         return testProjectDir.resolve(pathWithinProjectFolder).toFile()
     }
 
+    /** Reports embed native file paths, so separators are normalised to '/' to keep assertions platform independent. */
+    protected static String reportText(File report) {
+        return report.text.replace(File.separator, '/')
+    }
+
     protected BuildResult runWithoutPluginClasspath(String... arguments) {
         try {
             return GradleRunner.create()
                     .withProjectDir(testProjectDir.toFile())
                     .withArguments(arguments)
-                    .withDebug(true)
                     .build()
         } catch (UnexpectedBuildResultException e) {
             return e.buildResult
@@ -78,21 +89,7 @@ abstract class IntegrationBaseSpec extends Specification {
                     .withProjectDir(testProjectDir.toFile())
                     .withArguments(arguments)
                     .withPluginClasspath()
-                    .withDebug(true)
                     .build()
-        } catch (UnexpectedBuildResultException e) {
-            return e.buildResult
-        }
-    }
-
-    protected BuildResult runWithoutDebug(String... arguments) {
-        try {
-            return GradleRunner.create()
-                .withProjectDir(testProjectDir.toFile())
-                .withArguments(arguments)
-                .withPluginClasspath()
-                .withDebug(false) // `true` fails if `--configuration-cache`, see https://github.com/gradle/gradle/issues/14125
-                .build()
         } catch (UnexpectedBuildResultException e) {
             return e.buildResult
         }
@@ -118,6 +115,7 @@ abstract class IntegrationBaseSpec extends Specification {
                     classpath files(
                         '${readImplementationClasspath()
                                .findAll{ !it.path.contains("net.sourceforge.pmd") }
+                               .collect{ scriptPath(it) }
                                .join("',\n                        '")
                         }'
                     )
