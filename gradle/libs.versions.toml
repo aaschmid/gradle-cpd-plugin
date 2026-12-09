@@ -1,6 +1,6 @@
 [versions]
 assertj = "3.27.3"
-jacoco = "0.8.12"
+jacoco = "0.8.14"
 # 'junit' and 'spock' have no library entry on purpose, they are consumed by JvmTestSuite's useJUnitJupiter()/useSpock()
 junit = "5.11.4"
 mockito = "5.15.2"
