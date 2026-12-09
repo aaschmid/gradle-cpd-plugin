@@ -13,7 +13,7 @@ plugins {
 
 description = "Gradle plugin to find duplicate code using PMDs copy/paste detection (= CPD)"
 group = "de.aaschmid"
-version = "4.0-SNAPSHOT"
+version = "4.0"
 
 repositories {
     mavenCentral()
@@ -134,11 +134,3 @@ gradlePlugin {
         }
     }
 }
-
-// -- sign and publish artifacts -------------------------------------------------------------------------------------
-
-// Steps:
-//   0. Set correct artifact version above, commit and create a tag prefixed with "v"
-//   1. Prepare ~/.gradle/gradle.properties in order to contain signing keys and required passwords for publishing
-//   2. "./gradlew build publishPlugin"
-//   3. Finish milestone and release on Github
