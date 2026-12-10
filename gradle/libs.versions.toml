@@ -5,7 +5,7 @@ jacoco = "0.8.14"
 junit = "5.11.4"
 mockito = "5.25.0"
 # Also the default 'toolVersion' of the plugin, see CpdPlugin
-pmd = "7.7.0"
+pmd = "7.30.0"
 spock = "2.4-groovy-4.0"
 
 [libraries]
