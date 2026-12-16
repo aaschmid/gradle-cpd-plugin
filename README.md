@@ -51,7 +51,7 @@ You can use older versions of this plugin if you want to use older versions of G
 | [v3.3][]      | >= 6.6       | 6.10.0 - 6.x | >= 8   |
 | [v3.4][]      | >= 7.4       | >= 7.0.0     | >= 8   |
 | [v3.5][]      | >= 7.4       | >= 7.4.0     | >= 8   |
-| [v4.0][]      | >= 9.0       | >= 7.4.0     | >= 17  |
+| [v4.0][]      | >= 9.7       | >= 7.4.0     | >= 17  |
 
 ¹: Java version may additionally depend on [PMD][]s version which is might not be properly reflected here.
 
